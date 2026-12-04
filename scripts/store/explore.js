@@ -16,11 +16,9 @@ if( !applicationConfigElement )
 	throw new Error( 'Failed to find application_config' );
 }
 
-const storeUserConfigJSON = applicationConfigElement.dataset.store_user_config;
 const applicationConfig = JSON.parse( applicationConfigElement.dataset.config );
-const accessToken = storeUserConfigJSON && JSON.parse( storeUserConfigJSON ).webapi_token;
 
-if( !accessToken || !applicationConfig )
+if( !applicationConfig )
 {
 	throw new Error( 'Failed to get application_config' );
 }
@@ -88,48 +86,26 @@ function GenerateQueue( generateFails = 0 )
 		emptyQueue.style.display = 'block';
 	}
 
-	const params = new URLSearchParams();
-	params.set( 'origin', location.origin );
-	params.set( 'access_token', accessToken );
-	params.set( 'country_code', applicationConfig.COUNTRY || 'US' );
-	params.set( 'rebuild_queue', '1' );
-	params.set( 'queue_type', '0' ); // k_EStoreDiscoveryQueueTypeNew
-	params.set( 'ignore_user_preferences', '1' );
-
-	fetch(
-		`${applicationConfig.WEBAPI_BASE_URL}IStoreService/GetDiscoveryQueue/v1/?${params.toString()}`,
-	)
-		.then( ( response ) =>
-		{
-			if( !response.ok )
-			{
-				throw new Error( `HTTP ${response.status}` );
-			}
-
-			return response.json();
-		} )
+	UmCall( 'Store', 'GetDiscoveryQueue', PbEncode( [
+		[ 1, 'varint', 0 ], // queue_type: k_EStoreDiscoveryQueueTypeNew
+		[ 2, 'string', applicationConfig.COUNTRY || 'US' ],
+		[ 3, 'varint', 1 ], // rebuild_queue
+		[ 8, 'varint', 1 ], // ignore_user_preferences
+	] ), false )
 		.then( ( data ) =>
 		{
-			if( !data.response || !data.response.appids )
+			const appids = /** @type {number[]} */ ( PbDecode( data ).get( 1 ) ?? [] );
+
+			if( appids.length === 0 )
 			{
 				throw new Error( 'Unexpected response' );
 			}
 
-			const appids = data.response.appids;
 			let done = 0;
 			let fails = 0;
 
-			/**
-			 * @param {Response} response
-			 */
-			const requestDone = ( response ) =>
+			const requestDone = () =>
 			{
-				if( response.status !== 200 )
-				{
-					requestFail( new Error( `HTTP ${response.status}` ) );
-					return;
-				}
-
 				fails--;
 
 				if( ++done === appids.length )
@@ -139,7 +115,7 @@ function GenerateQueue( generateFails = 0 )
 				}
 				else
 				{
-					exploreStatus.textContent = _t( 'explore_exploring', [ done, appids.length ] );
+					exploreStatus.textContent = _t( 'explore_exploring', [ String( done ), String( appids.length ) ] );
 
 					requestNextInQueue( done );
 				}
@@ -170,17 +146,10 @@ function GenerateQueue( generateFails = 0 )
 			 */
 			const requestNextInQueue = ( index ) =>
 			{
-				const skipParams = new URLSearchParams();
-				skipParams.set( 'origin', location.origin );
-				skipParams.set( 'access_token', accessToken );
-				skipParams.set( 'appid', appids[ index ] );
-
-				fetch(
-					`${applicationConfig.WEBAPI_BASE_URL}IStoreService/SkipDiscoveryQueueItem/v1/?${skipParams.toString()}`,
-					{
-						method: 'POST',
-					},
-				)
+				UmCall( 'Store', 'SkipDiscoveryQueueItem', PbEncode( [
+					[ 1, 'varint', 0 ], // queue_type
+					[ 2, 'varint', appids[ index ] ],
+				] ), true )
 					.then( requestDone )
 					.catch( requestFail );
 			};

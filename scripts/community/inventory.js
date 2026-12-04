@@ -14,7 +14,6 @@
 	const options = JSON.parse( scriptHook.dataset.options );
 
 	const hasLinksEnabled = options[ 'link-inventory' ];
-	const hasBadgeInfoEnabled = options[ 'enhancement-inventory-badge-info' ];
 	let hasQuickSellEnabled = options[ 'enhancement-inventory-quick-sell' ] && window.g_bViewingOwnProfile && window.g_bMarketAllowed;
 	let quickSellHeight = Number.parseInt( getComputedStyle( document.body ).getPropertyValue( '--steamdb-quick-sell-height' ), 10 ) || 0;
 
@@ -176,34 +175,6 @@
 
 		const footer = document.createElement( 'steamdb-iteminfo-footer' );
 		footer.hidden = true;
-
-		if( hasBadgeInfoEnabled && window.g_bViewingOwnProfile && description.appid === 753 && description.tags )
-		{
-			let itemClass = null;
-
-			for( const tag of description.tags )
-			{
-				if( tag.category === 'item_class' )
-				{
-					itemClass = tag.internal_name;
-					break;
-				}
-			}
-
-			if(
-				itemClass === 'item_class_2' || // trading card
-				itemClass === 'item_class_5' // booster pack
-			)
-			{
-				const element = document.createElement( 'div' );
-				element.className = 'steamdb_badge_info';
-
-				footer.append( element );
-				footer.hidden = false;
-
-				LoadBadgeInformation( element, description, window.UserYou.GetSteamId() );
-			}
-		}
 
 		if( hasLinksEnabled && description.appid === 753 && description.owner_actions )
 		{
@@ -609,135 +580,5 @@
 					console.error( '[SteamDB] Gift info error', err );
 				}
 			} );
-	}
-
-	/** @type {Promise<any[]> | null} */
-	let badgesDataPromise = null;
-
-	/**
-	 * @param {HTMLElement} element
-	 * @param {any} description
-	 * @param {string} steamid
-	 * @param {any[]} badges
-	 */
-	function AddBadgeInformation( element, description, steamid, badges )
-	{
-		if( !description.market_fee_app )
-		{
-			return;
-		}
-
-		let isTradingCard = false;
-		let isFoilCard = false;
-		let foundBadge = false;
-
-		for( const tag of description.tags )
-		{
-			if( tag.category === 'cardborder' )
-			{
-				isFoilCard = tag.internal_name !== 'cardborder_0';
-			}
-			else if( tag.category === 'item_class' )
-			{
-				isTradingCard = tag.internal_name === 'item_class_2';
-			}
-		}
-
-		/**
-		 * @param {boolean} foil
-		 */
-		const CreateLink = ( foil ) =>
-			`https://steamcommunity.com/profiles/${steamid}/gamecards/${description.market_fee_app}${foil ? '?border=1' : ''}`;
-
-		for( const badge of badges )
-		{
-			if( badge.appid !== description.market_fee_app )
-			{
-				continue;
-			}
-
-			const isFoilBadge = badge.border_color > 0;
-
-			if( isTradingCard && isFoilCard !== isFoilBadge )
-			{
-				continue;
-			}
-
-			foundBadge = true;
-
-			const span = document.createElement( 'span' );
-			const str = isFoilBadge ? i18n.inventory_badge_foil_level : i18n.inventory_badge_level;
-			span.textContent = str.replace( '%level%', badge.level.toString() );
-
-			const link = document.createElement( 'a' );
-			link.className = 'btnv6_blue_hoverfade btn_small_thin';
-			link.href = CreateLink( isFoilBadge );
-			link.append( span );
-
-			element.append( link );
-		}
-
-		if( !foundBadge )
-		{
-			const span = document.createElement( 'span' );
-			span.textContent = i18n.inventory_badge_none;
-
-			const link = document.createElement( 'a' );
-			link.className = 'btnv6_blue_hoverfade btn_small_thin';
-			link.href = CreateLink( isFoilCard );
-			link.append( span );
-
-			element.append( link );
-		}
-	}
-
-	/**
-	 * @param {HTMLElement} element
-	 * @param {any} description
-	 * @param {string} steamid
-	 */
-	function LoadBadgeInformation( element, description, steamid )
-	{
-		if( !badgesDataPromise )
-		{
-			const applicationConfigElement = document.getElementById( 'application_config' );
-
-			if( !applicationConfigElement )
-			{
-				return;
-			}
-
-			const applicationConfig = JSON.parse( applicationConfigElement.dataset.config );
-			const accessToken = JSON.parse( applicationConfigElement.dataset.loyalty_webapi_token );
-
-			if( !accessToken )
-			{
-				return;
-			}
-
-			const params = new URLSearchParams();
-			params.set( 'origin', location.origin );
-			params.set( 'format', 'json' );
-			params.set( 'access_token', accessToken );
-			params.set( 'steamid', steamid );
-			params.set( 'x_requested_with', 'SteamDB' );
-
-			badgesDataPromise = fetch( `${applicationConfig.WEBAPI_BASE_URL}IPlayerService/GetBadges/v1/?${params.toString()}` )
-				.then( ( response ) => response.json() )
-				.then( ( /** @type {any} */ response ) => /** @type {any[]} */ ( response.response?.badges ?? [] ) )
-				.catch( ( /** @type {any} */ err ) =>
-				{
-					console.error( '[SteamDB] Badge info error', err );
-					return /** @type {any[]} */ ( [] );
-				} );
-		}
-
-		badgesDataPromise.then( ( badges ) =>
-		{
-			if( badges.length > 0 )
-			{
-				AddBadgeInformation( element, description, steamid, badges );
-			}
-		} );
 	}
 } )() );

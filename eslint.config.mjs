@@ -29,8 +29,11 @@ export default defineConfig( [
 				GetLanguage: 'readonly',
 				GetLocalResource: 'readonly',
 				GetOption: 'readonly',
+				PbDecode: 'readonly',
+				PbEncode: 'readonly',
 				SendMessageToBackgroundScript: 'readonly',
 				SetOption: 'readonly',
+				UmCall: 'readonly',
 				WriteLog: 'readonly',
 			},
 			sourceType: 'commonjs',
@@ -186,7 +189,7 @@ export default defineConfig( [
 		},
 	},
 	{
-		files: [ 'build.js', 'version.js' ],
+		files: [ 'build.js', 'version.js', 'tests/**/*.js' ],
 		languageOptions: {
 			globals: {
 				...globals.node,

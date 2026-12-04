@@ -9,8 +9,6 @@ let userDataCache = null;
 /** @type {Record<string, any>|null} */
 let userFamilyDataCache = null;
 
-/** @type {Promise<{data: Record<string, any>}|{error: string, data?: Record<string, any>}>|null} */
-let userFamilySemaphore = null;
 let nextAllowedRequest = 0;
 
 /** @type {typeof chrome|typeof browser} ExtensionApi */
@@ -55,6 +53,8 @@ ExtensionApi.runtime.onMessage.addListener( ( request, sender, callback ) =>
 		case 'InvalidateCache': InvalidateCache(); callback(); return true;
 		case 'FetchSteamUserData': FetchSteamUserData( callback ); return true;
 		case 'FetchSteamUserFamilyData': FetchSteamUserFamilyData( callback ); return true;
+		case 'FamilyDataIsStale': FamilyDataIsStale( callback ); return true;
+		case 'SetSteamUserFamilyData': SetSteamUserFamilyData( request.data, callback ); return true;
 		case 'GetApp': GetApp( request.appid, callback ); return true;
 		case 'GetAppPrice': GetAppPrice( request, callback ); return true;
 		case 'GetAchievementsGroups': GetAchievementsGroups( request.appid, callback ); return true;
@@ -74,13 +74,18 @@ ExtensionApi.runtime.onMessage.addListener( ( request, sender, callback ) =>
 	return false;
 } );
 
-function InvalidateCache()
+async function InvalidateCache()
 {
 	userDataCache = null;
 	userFamilyDataCache = null;
 
 	SetLocalOption( 'userdata.cached', Date.now() );
-	SetLocalOption( 'userfamilydata', '{}' );
+
+	// Family data can only be refetched by a store page, so keep serving the old data but mark it stale
+	const cacheData = await GetLocalOption( { userfamilydata: false } );
+	const cache = cacheData.userfamilydata && JSON.parse( cacheData.userfamilydata );
+
+	SetLocalOption( 'userfamilydata', cache && cache.data ? JSON.stringify( { data: cache.data, cached: 0 } ) : '{}' );
 }
 
 /**
@@ -167,6 +172,7 @@ async function FetchSteamUserData( callback )
 }
 
 /**
+ * The family library is fetched by scripts/store/family.js because /um/ only works from the Steam host.
  * @param {(obj: {data: Record<string, any>}|{error: string, data?: Record<string, any>}) => void} callback
  */
 async function FetchSteamUserFamilyData( callback )
@@ -177,129 +183,43 @@ async function FetchSteamUserFamilyData( callback )
 		return;
 	}
 
-	if( userFamilySemaphore !== null )
-	{
-		callback( await userFamilySemaphore );
-		return;
-	}
-
-	const now = Date.now();
 	const cacheData = await GetLocalOption( { userfamilydata: false } );
 	const cache = cacheData.userfamilydata && JSON.parse( cacheData.userfamilydata );
 
-	if( cache && cache.cached && cache.data && now < cache.cached + 21600000 )
+	if( cache && cache.data )
 	{
 		callback( { data: cache.data } );
 		return;
 	}
 
-	/** @type {{data: Record<string, any>}|{error: string, data?: Record<string, any>}} */
-	let callbackResponse = null;
-	let semaphoreResolve = null;
-	userFamilySemaphore = new Promise( ( resolve ) =>
-	{
-		semaphoreResolve = resolve;
-	} );
+	callback( { error: 'Visit the Steam Store while logged in to load your family library.' } );
+}
 
-	try
-	{
-		const tokenResponseFetch = await fetch(
-			`https://store.steampowered.com/pointssummary/ajaxgetasyncconfig`,
-			{
-				credentials: 'include',
-				headers: {
-					Accept: 'application/json',
-				},
-			}
-		);
-		const token = await tokenResponseFetch.json();
+/**
+ * @param {(obj: {data: boolean}) => void} callback
+ */
+async function FamilyDataIsStale( callback )
+{
+	const cacheData = await GetLocalOption( { userfamilydata: false } );
+	const cache = cacheData.userfamilydata && JSON.parse( cacheData.userfamilydata );
 
-		if( !token || !token.success || !token.data || !token.data.webapi_token )
-		{
-			throw new Error( 'Are you logged on the Steam Store in this browser?' );
-		}
+	callback( { data: !cache || !cache.cached || Date.now() >= cache.cached + 21600000 } );
+}
 
-		const paramsSharedLibrary = new URLSearchParams();
-		paramsSharedLibrary.set( 'access_token', token.data.webapi_token );
-		paramsSharedLibrary.set( 'family_groupid', '0' ); // family_groupid is ignored
-		paramsSharedLibrary.set( 'include_excluded', 'true' );
-		paramsSharedLibrary.set( 'include_free', 'true' );
-		paramsSharedLibrary.set( 'include_non_games', 'true' );
+/**
+ * @param {Record<string, any>} data
+ * @param {() => void} callback
+ */
+async function SetSteamUserFamilyData( data, callback )
+{
+	userFamilyDataCache = data;
 
-		// the include_own param has no link with its name, if it is false, then it returns only your owned apps.
-		// if true, it returns your owned apps and the apps from your family.
-		paramsSharedLibrary.set( 'include_own', 'true' );
+	await SetLocalOption( 'userfamilydata', JSON.stringify( {
+		data,
+		cached: Date.now()
+	} ) );
 
-		const responseFetch = await fetch(
-			`https://api.steampowered.com/IFamilyGroupsService/GetSharedLibraryApps/v1/?${paramsSharedLibrary.toString()}`,
-			{
-				headers: {
-					Accept: 'application/json',
-				}
-			}
-		);
-		const response = await responseFetch.json();
-
-		if( !response || !response.response || !response.response.apps )
-		{
-			throw new Error( 'Is Steam okay?' );
-		}
-
-		const reduced = response.response.apps.reduce( ( /** @type {any} */ data, /** @type {any} */ app ) =>
-		{
-			if( !app.owner_steamids.includes( response.response.owner_steamid ) )
-			{
-				if( app.exclude_reason === 0 )
-				{
-					data.shared.push( app.appid );
-				}
-			}
-			else
-			{
-				data.owned.push( app.appid );
-			}
-
-			return data;
-		}, {
-			shared: [],
-			owned: []
-		} );
-
-		userFamilyDataCache = {
-			rgFamilySharedApps: reduced.shared,
-			rgOwnedApps: reduced.owned,
-		};
-
-		callbackResponse = {
-			data: userFamilyDataCache
-		};
-
-		callback( callbackResponse );
-
-		await SetLocalOption( 'userfamilydata', JSON.stringify( {
-			data: userFamilyDataCache,
-			cached: now
-		} ) );
-	}
-	catch( error )
-	{
-		callbackResponse = {
-			error: error instanceof Error ? error.message : String( error ),
-		};
-
-		if( cache && cache.data )
-		{
-			callbackResponse.data = cache.data;
-		}
-
-		callback( callbackResponse );
-	}
-	finally
-	{
-		// @ts-ignore - this is assigned inside of a promise
-		semaphoreResolve( callbackResponse );
-		userFamilySemaphore = null;
-	}
+	callback();
 }
 
 /**
