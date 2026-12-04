@@ -192,5 +192,16 @@ async function UmCall( service, method, request, isPost )
 		throw new Error( `EResult ${eresult}` );
 	}
 
-	return new Uint8Array( await response.arrayBuffer() );
+	// Firefox hands content scripts a wrapped buffer: DataView and subarray on it throw "Permission denied
+	// to access property constructor". Copy it into a local array so the decoder never touches the wrapper.
+	const buffer = await response.arrayBuffer();
+	const wrapped = new Uint8Array( buffer, 0, buffer.byteLength );
+	const bytes = new Uint8Array( wrapped.length );
+
+	for( let i = 0; i < wrapped.length; i++ )
+	{
+		bytes[ i ] = wrapped[ i ];
+	}
+
+	return bytes;
 }
