@@ -189,7 +189,7 @@ export default defineConfig( [
 		},
 	},
 	{
-		files: [ 'build.js', 'version.js' ],
+		files: [ 'build.js', 'version.js', 'tests/**/*.js' ],
 		languageOptions: {
 			globals: {
 				...globals.node,
