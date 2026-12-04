@@ -74,13 +74,18 @@ ExtensionApi.runtime.onMessage.addListener( ( request, sender, callback ) =>
 	return false;
 } );
 
-function InvalidateCache()
+async function InvalidateCache()
 {
 	userDataCache = null;
 	userFamilyDataCache = null;
 
 	SetLocalOption( 'userdata.cached', Date.now() );
-	SetLocalOption( 'userfamilydata', '{}' );
+
+	// Family data can only be refetched by a store page, so keep serving the old data but mark it stale
+	const cacheData = await GetLocalOption( { userfamilydata: false } );
+	const cache = cacheData.userfamilydata && JSON.parse( cacheData.userfamilydata );
+
+	SetLocalOption( 'userfamilydata', cache && cache.data ? JSON.stringify( { data: cache.data, cached: 0 } ) : '{}' );
 }
 
 /**
