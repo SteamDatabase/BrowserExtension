@@ -14,7 +14,9 @@
 	const options = JSON.parse( scriptHook.dataset.options );
 
 	const hasLinksEnabled = options[ 'link-inventory' ];
-	let hasQuickSellEnabled = options[ 'enhancement-inventory-quick-sell' ] && window.g_bViewingOwnProfile && window.g_bMarketAllowed;
+	// Valve replaced the sell dialog with a React one, quick sell and the no reload hook depend on the old one
+	const hasSellDialog = !!window.SellItemDialog;
+	let hasQuickSellEnabled = hasSellDialog && options[ 'enhancement-inventory-quick-sell' ] && window.g_bViewingOwnProfile && window.g_bMarketAllowed;
 	let quickSellHeight = Number.parseInt( getComputedStyle( document.body ).getPropertyValue( '--steamdb-quick-sell-height' ), 10 ) || 0;
 
 	/** @type {AbortController | null} */
@@ -77,7 +79,7 @@
 			.replace( '%price%', `<span class="steamdb_orders_header_promote">${price}</span>` );
 	};
 
-	if( options[ 'enhancement-inventory-no-sell-reload' ] )
+	if( hasSellDialog && options[ 'enhancement-inventory-no-sell-reload' ] )
 	{
 		let nextRefreshCausedBySell = false;
 		const originalOnSuccess = window.SellItemDialog.OnSuccess;
