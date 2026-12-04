@@ -299,7 +299,29 @@
 			],
 			"js":
 			[
+				"scripts/um.js",
 				"scripts/store/explore.js"
+			]
+		},
+		{
+			"run_at": "document_end",
+			"matches":
+			[
+				"https://store.steampowered.com/*"
+			],
+			"exclude_matches":
+			[
+				"https://store.steampowered.com/actions/*",
+				"https://store.steampowered.com/api/*",
+				"https://store.steampowered.com/dynamicstore/*",
+				"https://store.steampowered.com/login/*",
+				"https://store.steampowered.com/public/*",
+				"https://store.steampowered.com/widget/*"
+			],
+			"js":
+			[
+				"scripts/um.js",
+				"scripts/store/family.js"
 			]
 		},
 
