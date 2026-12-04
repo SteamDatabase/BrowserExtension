@@ -193,11 +193,6 @@ async function InitAchievements( items, isPersonal )
 	params.set( 'origin', location.origin );
 	params.set( 'format', 'json' );
 
-	if( applicationConfig.WEBAPI_ACCESS_TOKEN )
-	{
-		params.set( 'access_token', applicationConfig.WEBAPI_ACCESS_TOKEN );
-	}
-
 	params.set( 'appid', appid.toString() );
 
 	if( applicationConfig.LANGUAGE === 'sc_schinese' )
@@ -1116,11 +1111,6 @@ async function FetchDlcCapsules( applicationConfig, appid, achievementUpdates )
 	params.set( 'origin', location.origin );
 	params.set( 'format', 'json' );
 
-	if( applicationConfig.WEBAPI_ACCESS_TOKEN )
-	{
-		params.set( 'access_token', applicationConfig.WEBAPI_ACCESS_TOKEN );
-	}
-
 	params.set( 'input_json', JSON.stringify( request ) );
 
 	// Request header field x-requested-with is not allowed
@@ -1170,7 +1160,7 @@ async function FetchDlcCapsules( applicationConfig, appid, achievementUpdates )
 }
 
 /**
- * @typedef {{WEBAPI_BASE_URL: string, WEBAPI_ACCESS_TOKEN?: string, MEDIA_CDN_COMMUNITY_URL?: string, LANGUAGE?: string, STORE_ITEM_BASE_URL?: string, COUNTRY?: string, EREALM?: string}} ApplicationConfig
+ * @typedef {{WEBAPI_BASE_URL: string, MEDIA_CDN_COMMUNITY_URL?: string, LANGUAGE?: string, STORE_ITEM_BASE_URL?: string, COUNTRY?: string, EREALM?: string}} ApplicationConfig
  */
 
 /**
@@ -1266,20 +1256,6 @@ async function LoadPageData( appid )
 
 	/** @type {ApplicationConfig} */
 	const config = { ...ssr.Config };
-
-	try
-	{
-		const token = JSON.parse( ssr.loaderData[ 0 ] ).strWebAPIToken;
-
-		if( token )
-		{
-			config.WEBAPI_ACCESS_TOKEN = token;
-		}
-	}
-	catch
-	{
-		// Not logged in, there is no token
-	}
 
 	/** @type {Map<string, number>} */
 	const internalKeys = new Map();
