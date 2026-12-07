@@ -106,6 +106,13 @@
 		if( ssa && ssa.getAttribute( 'aria-checked' ) !== 'true' )
 		{
 			/** @type {HTMLElement} */ ( ssa ).click();
+
+			// Continue checks the form state, so it must see the tick (it shows an error otherwise)
+			await WaitFor( () => ssa.getAttribute( 'aria-checked' ) === 'true', 1500 );
+			await new Promise( ( resolve ) =>
+			{
+				setTimeout( resolve, 150 );
+			} );
 		}
 
 		// First step is "Continue", the second one has a "Back" button next to the final one
