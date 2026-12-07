@@ -333,7 +333,8 @@ async function InitAchievements( items, isPersonal )
 		for( const [ id, achievement ] of response.response.achievements.entries() )
 		{
 			const user = pageData.userAchievements[ pageData.internalKeys.get( achievement.internal_name ) ];
-			const unlockTimestamp = user?.unlocked ? ( user.unlock_time || 0 ) * 1000 : 0;
+			// Steam sends unlock_time 1 for unlocks from before it tracked dates, that is not a real date
+			const unlockTimestamp = user?.unlocked && user.unlock_time > 1 ? user.unlock_time * 1000 : 0;
 			let unlock = null;
 
 			if( user?.unlocked )
