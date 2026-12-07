@@ -14,9 +14,9 @@
 	const options = JSON.parse( scriptHook.dataset.options );
 
 	const hasLinksEnabled = options[ 'link-inventory' ];
-	// Valve replaced the sell dialog with a React one, quick sell and the no reload hook depend on the old one
+	// Valve replaced the sell dialog with a React one, click to sell and the no reload hook depend on the old one
 	const hasSellDialog = !!window.SellItemDialog;
-	let hasQuickSellEnabled = hasSellDialog && options[ 'enhancement-inventory-quick-sell' ] && window.g_bViewingOwnProfile && window.g_bMarketAllowed;
+	let hasQuickSellEnabled = options[ 'enhancement-inventory-quick-sell' ] && window.g_bViewingOwnProfile && window.g_bMarketAllowed;
 	let quickSellHeight = Number.parseInt( getComputedStyle( document.body ).getPropertyValue( '--steamdb-quick-sell-height' ), 10 ) || 0;
 
 	/** @type {AbortController | null} */
@@ -208,7 +208,7 @@
 		if( hasQuickSellEnabled && description.marketable && !description.is_currency )
 		{
 			const element = document.createElement( 'div' );
-			element.className = 'steamdb_quicksell';
+			element.className = hasSellDialog ? 'steamdb_quicksell' : 'steamdb_quicksell steamdb_quicksell_readonly';
 
 			footer.append( element );
 			footer.hidden = false;
@@ -300,6 +300,11 @@
 				 */
 				const BindSellButton = ( button ) =>
 				{
+					if( !hasSellDialog )
+					{
+						return;
+					}
+
 					button.addEventListener( 'click', OnQuickSellButtonClick );
 
 					button.addEventListener( 'pointerenter', function()
@@ -376,9 +381,12 @@
 
 				element.append( orderHeader );
 
-				const hoverTextContainer = document.createElement( 'div' );
-				hoverTextContainer.append( hoverText );
-				element.append( hoverTextContainer );
+				if( hasSellDialog )
+				{
+					const hoverTextContainer = document.createElement( 'div' );
+					hoverTextContainer.append( hoverText );
+					element.append( hoverTextContainer );
+				}
 
 				const sellOrders = data.rgCompactSellOrders || [];
 				/** @type {HTMLTableRowElement | null} */
