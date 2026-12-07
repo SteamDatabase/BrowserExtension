@@ -14,7 +14,7 @@
 	const options = JSON.parse( scriptHook.dataset.options );
 
 	const hasLinksEnabled = options[ 'link-inventory' ];
-	// Valve replaced the sell dialog with a React one, click to sell and the no reload hook depend on the old one
+	// Valve replaced the sell dialog with a React one, the no reload hook depends on the old one
 	const hasSellDialog = !!window.SellItemDialog;
 	let hasQuickSellEnabled = options[ 'enhancement-inventory-quick-sell' ] && window.g_bViewingOwnProfile && window.g_bMarketAllowed;
 	let quickSellHeight = Number.parseInt( getComputedStyle( document.body ).getPropertyValue( '--steamdb-quick-sell-height' ), 10 ) || 0;
@@ -30,10 +30,113 @@
 	};
 
 	/**
+	 * @template T
+	 * @param {() => T} find
+	 * @returns {Promise<T|null>}
+	 */
+	const WaitFor = ( find ) => new Promise( ( resolve ) =>
+	{
+		const start = Date.now();
+
+		const check = () =>
+		{
+			const result = find();
+
+			if( result )
+			{
+				resolve( result );
+			}
+			else if( Date.now() - start > 5000 )
+			{
+				resolve( null );
+			}
+			else
+			{
+				setTimeout( check, 50 );
+			}
+		};
+
+		check();
+	} );
+
+	/**
+	 * Drives Valve's React sell dialog by clicking through it, as it has no global to call.
+	 * Its class names are hashed, so find everything by structure.
+	 * @param {number} priceInCents
+	 */
+	const QuickSellWithNewDialog = async( priceInCents ) =>
+	{
+		const info = [ ...document.querySelectorAll( '[id^="iteminfo"]' ) ].find( ( e ) => /** @type {HTMLElement} */ ( e ).offsetParent );
+		// The sell button is the only button in the block that follows the market link
+		const sellButton = info?.querySelector( 'a[href*="/market/listings/"]' )?.nextElementSibling?.querySelector( 'button' );
+
+		if( !sellButton )
+		{
+			console.warn( '[SteamDB] Could not find the sell button' );
+			return;
+		}
+
+		sellButton.click();
+
+		const form = await WaitFor( () => document.querySelector( 'dialog[open] form' ) );
+		/** @type {HTMLInputElement|null|undefined} */
+		const inputBuyer = form?.querySelector( 'input[type="text"]' );
+
+		if( !form || !inputBuyer )
+		{
+			console.warn( '[SteamDB] Could not find the sell dialog' );
+			return;
+		}
+
+		// React ignores a plain value assignment, it only reads the value through the native setter
+		Object.getOwnPropertyDescriptor( HTMLInputElement.prototype, 'value' ).set.call( inputBuyer, ( priceInCents / 100.0 ).toString() );
+		inputBuyer.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+
+		if( !options[ 'enhancement-inventory-quick-sell-auto' ] )
+		{
+			return;
+		}
+
+		const ssa = form.querySelector( '[role="checkbox"]' );
+
+		if( ssa && ssa.getAttribute( 'aria-checked' ) !== 'true' )
+		{
+			/** @type {HTMLElement} */ ( ssa ).click();
+		}
+
+		// First step is "Continue", the second one has a "Back" button next to the final one
+		/** @type {HTMLButtonElement|null} */
+		const continueButton = form.querySelector( 'button[type="submit"]' );
+		continueButton?.click();
+
+		/** @type {HTMLButtonElement|null} */
+		const confirmButton = await WaitFor( () =>
+		{
+			const dialogForm = document.querySelector( 'dialog[open] form' );
+
+			return dialogForm?.querySelector( 'button[type="button"]' ) ? dialogForm.querySelector( 'button[type="submit"]' ) : null;
+		} );
+
+		if( !confirmButton )
+		{
+			console.warn( '[SteamDB] Could not find the sell confirmation' );
+			return;
+		}
+
+		confirmButton.click();
+	};
+
+	/**
 	 * @this {HTMLAnchorElement}
 	 */
 	const OnQuickSellButtonClick = function( )
 	{
+		if( !window.SellItemDialog )
+		{
+			QuickSellWithNewDialog( Number.parseFloat( this.dataset.price ) );
+			return;
+		}
+
 		window.SellCurrentSelection();
 
 		/** @type {HTMLInputElement} */
@@ -208,7 +311,7 @@
 		if( hasQuickSellEnabled && description.marketable && !description.is_currency )
 		{
 			const element = document.createElement( 'div' );
-			element.className = hasSellDialog ? 'steamdb_quicksell' : 'steamdb_quicksell steamdb_quicksell_readonly';
+			element.className = 'steamdb_quicksell';
 
 			footer.append( element );
 			footer.hidden = false;
@@ -300,11 +403,6 @@
 				 */
 				const BindSellButton = ( button ) =>
 				{
-					if( !hasSellDialog )
-					{
-						return;
-					}
-
 					button.addEventListener( 'click', OnQuickSellButtonClick );
 
 					button.addEventListener( 'pointerenter', function()
@@ -381,12 +479,9 @@
 
 				element.append( orderHeader );
 
-				if( hasSellDialog )
-				{
-					const hoverTextContainer = document.createElement( 'div' );
-					hoverTextContainer.append( hoverText );
-					element.append( hoverTextContainer );
-				}
+				const hoverTextContainer = document.createElement( 'div' );
+				hoverTextContainer.append( hoverText );
+				element.append( hoverTextContainer );
 
 				const sellOrders = data.rgCompactSellOrders || [];
 				/** @type {HTMLTableRowElement | null} */
