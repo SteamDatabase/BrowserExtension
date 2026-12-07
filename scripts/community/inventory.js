@@ -32,9 +32,10 @@
 	/**
 	 * @template T
 	 * @param {() => T} find
+	 * @param {number} [timeout]
 	 * @returns {Promise<T|null>}
 	 */
-	const WaitFor = ( find ) => new Promise( ( resolve ) =>
+	const WaitFor = ( find, timeout = 5000 ) => new Promise( ( resolve ) =>
 	{
 		const start = Date.now();
 
@@ -46,7 +47,7 @@
 			{
 				resolve( result );
 			}
-			else if( Date.now() - start > 5000 )
+			else if( Date.now() - start > timeout )
 			{
 				resolve( null );
 			}
@@ -87,6 +88,9 @@
 			console.warn( '[SteamDB] Could not find the sell dialog' );
 			return;
 		}
+
+		// The dialog fills in the current market price by itself and would overwrite ours, so let it finish first
+		await WaitFor( () => inputBuyer.value, 1500 );
 
 		// React ignores a plain value assignment, it only reads the value through the native setter
 		Object.getOwnPropertyDescriptor( HTMLInputElement.prototype, 'value' ).set.call( inputBuyer, ( priceInCents / 100.0 ).toString() );
