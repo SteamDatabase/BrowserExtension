@@ -101,10 +101,27 @@ async function InitAchievements( items, isPersonal )
 		return;
 	}
 
-	// Steam groups achievements into sets by itself, and its own filters keep working then
+	const statsLinks = CreateStatsLinks( appid, isPersonal );
+
+	// Steam groups achievements into sets by itself, and its own filters keep working then, so only add our links
 	if( pageData.hasNativeSets )
 	{
 		WriteLog( 'Steam already groups this game into sets' );
+
+		const links = document.createElement( 'div' );
+		links.className = 'steamdb_stats_extra_tabs steamdb_stats_extra_tabs_native';
+		links.append( ...statsLinks );
+		nativeList.insertAdjacentElement( 'beforebegin', links );
+
+		// React may re-render and drop our links, put them back
+		new MutationObserver( () =>
+		{
+			if( !links.isConnected )
+			{
+				FindNativeList()?.insertAdjacentElement( 'beforebegin', links );
+			}
+		} ).observe( document.body, { childList: true, subtree: true } );
+
 		return;
 	}
 
@@ -127,44 +144,7 @@ async function InitAchievements( items, isPersonal )
 		extraTabs.append( sortButton );
 	}
 
-	// Steam Hunters link
-	const steamID = location.pathname.match( /^\/(?<url>(?:id|profiles)\/(?:[^\s/]+))\/?/ );
-
-	if( steamID || !isPersonal )
-	{
-		const link = document.createElement( 'a' );
-		link.dataset.tooltipText = _t( 'view_on_steam_hunters' );
-
-		if( steamID )
-		{
-			link.href = `https://steamhunters.com/${steamID.groups.url}/apps/${appid}/achievements?utm_source=SteamDB`;
-		}
-		else
-		{
-			link.href = `https://steamhunters.com/apps/${appid}/achievements?utm_source=SteamDB`;
-		}
-
-		const image = document.createElement( 'img' );
-		image.className = 'steamdb_stats_tab_icon';
-		image.src = GetLocalResource( 'icons/steamhunters.svg' );
-		link.append( image );
-
-		extraTabs.append( link );
-	}
-
-	// SteamDB link
-	{
-		const link = document.createElement( 'a' );
-		link.href = `${GetHomepage()}app/${appid}/stats/`;
-		link.dataset.tooltipText = _t( 'view_on_steamdb' );
-
-		const image = document.createElement( 'img' );
-		image.className = 'steamdb_stats_tab_icon';
-		image.src = GetLocalResource( 'icons/white.svg' );
-
-		link.append( image );
-		extraTabs.append( link );
-	}
+	extraTabs.append( ...statsLinks );
 
 	if( !isPersonal )
 	{
@@ -333,7 +313,8 @@ async function InitAchievements( items, isPersonal )
 		for( const [ id, achievement ] of response.response.achievements.entries() )
 		{
 			const user = pageData.userAchievements[ pageData.internalKeys.get( achievement.internal_name ) ];
-			const unlockTimestamp = user?.unlocked ? ( user.unlock_time || 0 ) * 1000 : 0;
+			// Steam sends unlock_time 1 for unlocks from before it tracked dates, that is not a real date
+			const unlockTimestamp = user?.unlocked && user.unlock_time > 1 ? user.unlock_time * 1000 : 0;
 			let unlock = null;
 
 			if( user?.unlocked )
@@ -975,7 +956,7 @@ async function InitAchievements( items, isPersonal )
 			// React can re-render the page after boot, which leaves the element we found earlier detached
 			nativeList = FindNativeList() || nativeList;
 
-			newContainer.prepend( extraTabs );
+			searchFieldContainer.append( extraTabs );
 			nativeList.insertAdjacentElement( 'beforebegin', newContainer );
 			nativeList.style.setProperty( 'display', 'none', 'important' );
 
@@ -1162,6 +1143,58 @@ async function FetchDlcCapsules( applicationConfig, appid, achievementUpdates )
 /**
  * @typedef {{WEBAPI_BASE_URL: string, MEDIA_CDN_COMMUNITY_URL?: string, LANGUAGE?: string, STORE_ITEM_BASE_URL?: string, COUNTRY?: string, EREALM?: string}} ApplicationConfig
  */
+
+/**
+ * @param {number} appid
+ * @param {boolean} isPersonal
+ * @returns {HTMLAnchorElement[]}
+ */
+function CreateStatsLinks( appid, isPersonal )
+{
+	/** @type {HTMLAnchorElement[]} */
+	const links = [];
+
+	// Steam Hunters link
+	const steamID = location.pathname.match( /^\/(?<url>(?:id|profiles)\/(?:[^\s/]+))\/?/ );
+
+	if( steamID || !isPersonal )
+	{
+		const link = document.createElement( 'a' );
+		link.dataset.tooltipText = _t( 'view_on_steam_hunters' );
+
+		if( steamID )
+		{
+			link.href = `https://steamhunters.com/${steamID.groups.url}/apps/${appid}/achievements?utm_source=SteamDB`;
+		}
+		else
+		{
+			link.href = `https://steamhunters.com/apps/${appid}/achievements?utm_source=SteamDB`;
+		}
+
+		const image = document.createElement( 'img' );
+		image.className = 'steamdb_stats_tab_icon';
+		image.src = GetLocalResource( 'icons/steamhunters.svg' );
+		link.append( image );
+
+		links.push( link );
+	}
+
+	// SteamDB link
+	{
+		const link = document.createElement( 'a' );
+		link.href = `${GetHomepage()}app/${appid}/stats/`;
+		link.dataset.tooltipText = _t( 'view_on_steamdb' );
+
+		const image = document.createElement( 'img' );
+		image.className = 'steamdb_stats_tab_icon';
+		image.src = GetLocalResource( 'icons/white.svg' );
+
+		link.append( image );
+		links.push( link );
+	}
+
+	return links;
+}
 
 /**
  * @returns {HTMLElement|null}

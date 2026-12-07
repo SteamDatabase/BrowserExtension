@@ -51,15 +51,14 @@ html {
 }
 
 .steamdb_stats_extra_tabs {
-	float: right;
 	display: flex;
 	align-items: center;
 	gap: 12px;
 }
 
-.steamdb_stats_extra_tabs_mobile {
-	float: unset;
-	margin-bottom: 20px;
+.steamdb_stats_extra_tabs_native {
+	justify-content: flex-end;
+	margin: 8px 0;
 }
 
 .steamdb_stats_extra_tabs > a {
@@ -142,11 +141,6 @@ html {
 .steamdb_stats_extra_tabs .steamdb_fold_button,
 .steamdb_stats_extra_tabs .steamdb_done_button {
 	margin-left: 30px;
-}
-
-.steamdb_stats_extra_tabs_mobile .steamdb_fold_button,
-.steamdb_stats_extra_tabs_mobile .steamdb_done_button {
-	margin-left: auto;
 }
 
 .steamdb_stats_extra_tabs .steamdb_done_button + .steamdb_fold_button {
@@ -397,6 +391,9 @@ html {
 }
 
 .steamdb_achievement_search {
+	display: flex;
+	align-items: center;
+	gap: 12px;
 	margin-bottom: 16px;
 }
 
@@ -405,7 +402,8 @@ html {
 	color: #fff;
 	border: 1px solid #000;
 	border-radius: 6px;
-	width: 100%;
+	flex: 1;
+	min-width: 0;
 	font: inherit;
 	box-sizing: border-box;
 	padding: 7px 10px 7px 36px;
@@ -425,6 +423,15 @@ html {
 }
 
 @media (max-width: 600px) {
+	.steamdb_achievement_search {
+		flex-wrap: wrap;
+	}
+
+	.steamdb_achievement_search > .steamdb_stats_extra_tabs {
+		flex-basis: 100%;
+		justify-content: flex-end;
+	}
+
 	.steamdb_achievements_title {
 		flex-flow: row wrap;
 	}
