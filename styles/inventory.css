@@ -123,6 +123,15 @@ steamdb-iteminfo-footer {
 			}
 		}
 
+		/* Valve's new sell dialog can't be driven, so the prices are display only */
+		&.steamdb_quicksell_readonly {
+			.steamdb_order_row_clickable,
+			.steamdb_sell_summary,
+			.steamdb_buy_summary {
+				pointer-events: none;
+			}
+		}
+
 		.steamdb_orders_hover_text {
 			display: inline-block;
 			margin: 8px 0;
